@@ -90,6 +90,8 @@ agent-gate mcp-proxy --agent careful --runtime full -- python3 -m agent_gate._de
 agent-gate serve --host 127.0.0.1 --port 8000
 ```
 
+`agent-gate policy check` prints JSON and exits `0` when the call is allowed, `1` when it is denied (any `allowed: false` reason: `denied_by_rule`, `runtime_missing_capability`, `unknown_profile`), and `2` on a usage or config error. A denial is a result, not a crash: scripts can gate on the exit code.
+
 ## Measured results (v0.2 development)
 
 All figures below come from the committed `evals/basic.yaml`, the offline demo, and the deterministic fake endpoint in `examples/`; all are reproducible without network access.
