@@ -2,7 +2,7 @@
 
 A policy gateway for LLM agents: price-window model routing, per-agent tool allowlists, a cost ledger, and an eval regression gate.
 
-> Status: v0.1.0 tagged and pushed to a private repository; `main` carries the v0.2 work (live-bench harness, counted policy denials). CI runs lint, tests and eval on every push. Live-provider economics are still **not measured**. All quoted numbers below are reproducible from this repo; anything not measured is marked **not measured**.
+> Status: v0.1.0 tagged and pushed to a private repository; `main` carries the v0.2 work (live-bench harness, counted policy denials). CI runs lint, tests and eval on every push to `main`. Live-provider economics are still **not measured**. All quoted numbers below are reproducible from this repo; anything not measured is marked **not measured**.
 
 ## What it is
 
@@ -100,13 +100,13 @@ All figures below come from the committed `evals/basic.yaml`, the offline demo, 
 | Eval cost | **$0.038000 total, $0.001652 per successful task** | same report (`cost_usd / passed`) |
 | Eval p95 latency | **20 ms** | same report |
 | Tool calls blocked in eval | **3** | `tc21`–`tc23` call `write_file`, `http_get`, `delete_file`; each denied with `denied_by_rule` |
-| Test suite | **151 passed** | `pytest -q` |
+| Test suite | **151 passed** | `pytest` |
 | Lint | **clean** | `ruff check src tests` |
 | Demo tool surface, runtime `full` vs `bare` | **3 tools vs 0 tools** | `agent-gate demo`, MCP step |
 | Demo audit events | **12** | `agent-gate demo`, MCP step |
 | Demo denial reasons | **`denied_by_rule`, `runtime_missing_capability`** | `agent-gate demo`, policy step |
 | Bench smoke, fake endpoint | **routed 3/3 at $0.000135; baseline 3/3 at $0.000900** | `python examples/fake_openai_server.py` + `agent-gate bench` (see `docs/bench.md`) |
-| Seed regression | **20/23, 4 blocked tool calls** | `pytest -q tests/eval/test_runner.py` seeds three failures; CLI exits 1 on any failed task |
+| Seed regression | **20/23, 4 blocked tool calls** | `pytest tests/eval/test_runner.py` seeds three failures; CLI exits 1 on any failed task |
 | Routed vs single-model baseline (live) | **not measured** | `agent-gate bench` is ready; it exits 2 without a provider key |
 
 Read these numbers for what they are: the mock provider scripts token counts and a fixed 20 ms latency, the bench fake endpoint scripts its usage too, and `prices.toml` holds fake demo prices. They prove the harness, the report contract, and the deterministic gate. They are **not** live model economics. The cost-saving claim that motivates the project is deliberately left unmeasured until a real-provider baseline run exists.
@@ -187,7 +187,8 @@ src/agent_gate/
   providers.py  bench.py
   eval/runner.py  eval/graders.py  eval/mock_provider.py
 evals/basic.yaml
-examples/  bench-smoke.yaml  fake_openai_server.py
+examples/
+  bench-smoke.yaml  fake_openai_server.py
 tests/
 docs/
   BRIEF.md  bench.md  blog-draft.md  CV-BULLETS.md  eval-sample.json

@@ -1,6 +1,6 @@
 # When a runtime migration silently stripped the agent's tools
 
-Draft skeleton for the v0.2 launch post. Numbers are from the committed v0.2 development run; anything not measured is labelled **not measured**. No number ships unmeasured.
+Draft for the v0.2 launch post. Numbers are from the committed v0.2 development run; anything not measured is labelled **not measured**. No number ships unmeasured.
 
 ## The finding
 
