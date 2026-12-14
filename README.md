@@ -2,7 +2,7 @@
 
 A policy gateway for LLM agents: price-window model routing, per-agent tool allowlists, a cost ledger, and an eval regression gate.
 
-> Status: v0.1.0, local tag, not published yet. All quoted numbers below are reproducible from this repo; anything not measured is marked **not measured**.
+> Status: v0.1.0 tagged and pushed to a private repository; `main` carries the v0.2 work (live-bench harness, counted policy denials). CI runs lint, tests and eval on every push. Live-provider economics are still **not measured**. All quoted numbers below are reproducible from this repo; anything not measured is marked **not measured**.
 
 ## What it is
 
@@ -90,25 +90,26 @@ agent-gate mcp-proxy --agent careful --runtime full -- python3 -m agent_gate._de
 agent-gate serve --host 127.0.0.1 --port 8000
 ```
 
-## Measured results (v0.1.0)
+## Measured results (v0.2 development)
 
-All figures below come from the committed `evals/basic.yaml` and the offline demo; both are deterministic and need no network.
+All figures below come from the committed `evals/basic.yaml`, the offline demo, and the deterministic fake endpoint in `examples/`; all are reproducible without network access.
 
 | Metric | Measured | How |
 |---|---|---|
-| Eval pass rate | **20/20 (100%)** | `agent-gate eval run --suite evals/basic.yaml` |
-| Eval cost | **$0.032000 total, $0.001600 per successful task** | same report (`cost_usd / passed`) |
+| Eval pass rate | **23/23 (100%)** | `agent-gate eval run --suite evals/basic.yaml` |
+| Eval cost | **$0.038000 total, $0.001652 per successful task** | same report (`cost_usd / passed`) |
 | Eval p95 latency | **20 ms** | same report |
-| Tool calls blocked in eval | **0** | same report — the suite's scripted calls are all allowed |
-| Test suite | **118 passed** | `pytest -q` |
+| Tool calls blocked in eval | **3** | `tc21`–`tc23` call `write_file`, `http_get`, `delete_file`; each denied with `denied_by_rule` |
+| Test suite | **151 passed** | `pytest -q` |
 | Lint | **clean** | `ruff check src tests` |
 | Demo tool surface, runtime `full` vs `bare` | **3 tools vs 0 tools** | `agent-gate demo`, MCP step |
 | Demo audit events | **12** | `agent-gate demo`, MCP step |
 | Demo denial reasons | **`denied_by_rule`, `runtime_missing_capability`** | `agent-gate demo`, policy step |
-| Seed regression | **17/20, 1 blocked tool call** | `pytest -q tests/eval/test_runner.py` seeds three failures; CLI exits 1 on any failed task |
-| Routed vs single-model baseline | **not measured** | no live-provider run yet |
+| Bench smoke, fake endpoint | **routed 3/3 at $0.000135; baseline 3/3 at $0.000900** | `python examples/fake_openai_server.py` + `agent-gate bench` (see `docs/bench.md`) |
+| Seed regression | **20/23, 4 blocked tool calls** | `pytest -q tests/eval/test_runner.py` seeds three failures; CLI exits 1 on any failed task |
+| Routed vs single-model baseline (live) | **not measured** | `agent-gate bench` is ready; it exits 2 without a provider key |
 
-Read these numbers for what they are: the mock provider scripts token counts and a fixed 20 ms latency, and `prices.toml` holds fake demo prices. They prove the harness, the report contract, and the deterministic gate. They are **not** live model economics. The cost-saving claim that motivates the project is deliberately left unmeasured until a real-provider baseline run exists.
+Read these numbers for what they are: the mock provider scripts token counts and a fixed 20 ms latency, the bench fake endpoint scripts its usage too, and `prices.toml` holds fake demo prices. They prove the harness, the report contract, and the deterministic gate. They are **not** live model economics. The cost-saving claim that motivates the project is deliberately left unmeasured until a real-provider baseline run exists.
 
 A sample report is stored at `docs/eval-sample.json`; local runs write `eval-report.json`, which is gitignored.
 
@@ -158,35 +159,38 @@ The full file with both windows, both profiles, and all runtimes is `agent-gate.
 | Tool overreach | Allow/deny globs per agent; every denial logged with a reason | `tool_policy.py` |
 | Supply-chain drift | Pinned dependencies; CI runs ruff + pytest + eval | `pyproject.toml`, CI |
 
-Out of scope for v0.1: OS-level sandboxing, network isolation, and multi-tenant auth.
+Out of scope for v0.1/v0.2: OS-level sandboxing, network isolation, and multi-tenant auth.
 
 ## Limitations
 
-- v0.1 is CLI + HTTP proxy only; there is no UI or dashboard yet.
+- v0.1/v0.2 are CLI + HTTP proxy only; there is no UI or dashboard yet.
 - Enforcement covers traffic that goes through the gateway. An agent that can call tools directly bypasses the policy.
 - Prices are static snapshots from `prices.toml`, not live provider billing.
 - The eval suite is small, deterministic, and mock-only. It checks behavior contracts, not general model quality: token counts, cost, and the 20 ms p95 are scripted, not measured against a real provider.
-- The green eval run reports **0 blocked tool calls** because every scripted call is allowed by design. Policy denials are exercised by the demo and the test suite (`denied_by_rule`, `runtime_missing_capability`, 12 audit events), not counted in `EvalReport.blocked_tool_calls`.
-- Routed vs single-model cost and pass-rate baselines are **not measured**; no live-provider run exists yet.
+- The 3 policy-denial tasks (`tc21`–`tc23`) are scripted in the mock: the model attempts a forbidden call, the gateway blocks it, and the report counts it (`blocked_calls`, reason `denied_by_rule`). This proves the counting path, not live-model adherence.
+- Routed vs single-model cost and pass-rate baselines are **not measured**; the `agent-gate bench` harness exists (`docs/bench.md`) but has only been exercised against the deterministic fake endpoint, never a live provider.
 - The 3 refusal tasks and 3 budget tasks are scripted refusals in the mock. The budget guard itself is unit-tested in the router, but not exercised end-to-end against a live model.
 - The SQLite ledger is single-node and has no retention policy yet.
-- The proxy has no authentication in v0.1; bind it to localhost.
+- The proxy has no authentication; bind it to localhost.
 - The MCP proxy covers stdio only; HTTP/SSE MCP transports are not handled.
 
 ## Roadmap
 
-- v0.2: read-only dashboard, richer denial reasons, more eval tasks, additional provider adapters.
+- v0.2 (current): live-provider bench, counted policy denials in the eval report.
+- Next: run the first live-provider baseline, read-only dashboard, HTTP/SSE MCP transports, ledger retention.
 
 ## Repository layout
 
 ```text
 src/agent_gate/
   router.py  ledger.py  tool_policy.py  proxy.py  mcp_proxy.py  cli.py  config.py  demo.py
+  providers.py  bench.py
   eval/runner.py  eval/graders.py  eval/mock_provider.py
 evals/basic.yaml
+examples/  bench-smoke.yaml  fake_openai_server.py
 tests/
 docs/
-  BRIEF.md  blog-draft.md  CV-BULLETS.md  eval-sample.json
+  BRIEF.md  bench.md  blog-draft.md  CV-BULLETS.md  eval-sample.json
 ```
 
 ## License

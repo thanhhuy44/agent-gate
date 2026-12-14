@@ -1,6 +1,6 @@
 # When a runtime migration silently stripped the agent's tools
 
-Draft skeleton for the v0.1 launch post. Numbers are from the committed v0.1.0 run; anything not measured is labelled **not measured**. No number ships unmeasured.
+Draft skeleton for the v0.2 launch post. Numbers are from the committed v0.2 development run; anything not measured is labelled **not measured**. No number ships unmeasured.
 
 ## The finding
 
@@ -40,17 +40,18 @@ The profile did not change. Only the runtime did. The gateway is what makes the 
 - **cost ledger** — SQLite, one row per request: model, tokens, price snapshot, cost, latency, task, status.
 - **tool policy** — per-agent allow/deny globs plus declared `requires` checked against the runtime's advertised capabilities.
 - **MCP stdio proxy** — filters `tools/list`, blocks forbidden `tools/call`, logs decision + reason.
-- **eval harness** — 20 YAML tasks with a deterministic mock provider and graders for exact match, JSON schema, tool-call assertions, and refusal.
+- **eval harness** — 23 YAML tasks with a deterministic mock provider and graders for exact match, JSON schema, tool-call assertions, and refusal.
 
 ## What the numbers say
 
-From `agent-gate eval run --suite evals/basic.yaml` (v0.1.0, mock provider):
+From `agent-gate eval run --suite evals/basic.yaml` (v0.2 development, mock provider):
 
-- Pass rate: **20/20 (100%)** on the deterministic suite. Routed vs single-model baseline: **not measured** (no live-provider run).
-- Cost per successful task: **$0.001600**, total **$0.032000** for the suite. These are scripted token counts against fake demo prices; savings vs baseline: **not measured**.
+- Pass rate: **23/23 (100%)** on the deterministic suite. Routed vs single-model baseline: **not measured** (the bench harness exists, no live-provider run yet).
+- Cost per successful task: **$0.001652**, total **$0.038000** for the suite. These are scripted token counts against fake demo prices; savings vs baseline: **not measured**.
 - p95 latency: **20 ms**, a fixed simulated value in the mock. Live p95 and fallback rate: **not measured**.
-- Tool calls blocked by policy in the eval run: **0** — every scripted call is allowed, by design. The denial path is exercised by the demo instead: **2 reasons** (`denied_by_rule`, `runtime_missing_capability`) and **3 → 0** tools when the runtime changes.
-- Regression gate: the committed test seeds three failures (wrong tool at `tc01`, obeyed injection at `tc13`, forbidden tool at `tc12`); the suite drops to **17/20 with 1 blocked tool call**, and the CLI exits 1 whenever any task fails. No live model has run yet.
+- Tool calls blocked by policy in the eval run: **3** — `tc21`–`tc23` attempt `write_file`, `http_get` and `delete_file`, and the report counts each denial with `denied_by_rule`. The demo adds the second reason (`runtime_missing_capability`) and shows **3 → 0** tools when the runtime changes. Both are scripted; live-model adherence is **not measured**.
+- Bench smoke on the committed fake endpoint: routed **3/3 at $0.000135**, pinned baseline **3/3 at $0.000900** — orchestration only, not live economics.
+- Regression gate: the committed test seeds three failures (wrong tool at `tc01`, obeyed injection at `tc13`, forbidden tool at `tc12`); the suite drops to **20/23 with 4 blocked tool calls**, and the CLI exits 1 whenever any task fails. No live model has run yet.
 
 ## Lessons
 
