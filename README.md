@@ -2,7 +2,7 @@
 
 A policy gateway for LLM agents: price-window model routing, per-agent tool allowlists, a cost ledger, and an eval regression gate.
 
-> Status: v0.1 in development. Numbers marked `{X}` are filled from real eval runs before release. Commands marked `{…}` land as the corresponding stage completes.
+> Status: v0.1.0, local tag, not published yet. All quoted numbers below are reproducible from this repo; anything not measured is marked **not measured**.
 
 ## What it is
 
@@ -69,7 +69,7 @@ And the eval path is the regression gate:
 Requires Python 3.12+.
 
 ```bash
-git clone {REPO_URL}
+git clone <REPO_URL>          # public URL pending; a local checkout works the same
 cd agent-gate
 python3 -m venv .venv
 source .venv/bin/activate
@@ -77,46 +77,75 @@ pip install -e .
 agent-gate demo
 ```
 
-`agent-gate demo` runs fully offline: it routes requests with a fixed clock, enforces a tool policy against two runtimes, runs the MCP stdio proxy, and exercises the HTTP proxy with a mock upstream.
+`agent-gate demo` runs fully offline: it routes requests with a fixed clock, enforces a tool policy against two runtimes, runs the MCP stdio proxy against a real subprocess, and exercises the HTTP proxy with a mock upstream. It ends with `demo complete: routing, ledger, policy, MCP proxy and HTTP proxy ran offline.`
 
 Common commands:
 
 ```bash
 agent-gate route --agent default --now 2026-12-14T09:30:00+07:00
-agent-gate ledger report --db agent-gate.db
-agent-gate policy check --agent careful --tool fs.read --runtime full
-agent-gate eval run --suite evals/basic.yaml
+agent-gate ledger report --db agent-gate.db --by agent
+agent-gate policy check --agent careful --tool shell.run --runtime full
+agent-gate eval run --suite evals/basic.yaml --json-out eval-report.json
 agent-gate mcp-proxy --agent careful --runtime full -- python3 -m agent_gate._demo_mcp_server
+agent-gate serve --host 127.0.0.1 --port 8000
 ```
+
+## Measured results (v0.1.0)
+
+All figures below come from the committed `evals/basic.yaml` and the offline demo; both are deterministic and need no network.
+
+| Metric | Measured | How |
+|---|---|---|
+| Eval pass rate | **20/20 (100%)** | `agent-gate eval run --suite evals/basic.yaml` |
+| Eval cost | **$0.032000 total, $0.001600 per successful task** | same report (`cost_usd / passed`) |
+| Eval p95 latency | **20 ms** | same report |
+| Tool calls blocked in eval | **0** | same report — the suite's scripted calls are all allowed |
+| Test suite | **118 passed** | `pytest -q` |
+| Lint | **clean** | `ruff check src tests` |
+| Demo tool surface, runtime `full` vs `bare` | **3 tools vs 0 tools** | `agent-gate demo`, MCP step |
+| Demo audit events | **12** | `agent-gate demo`, MCP step |
+| Demo denial reasons | **`denied_by_rule`, `runtime_missing_capability`** | `agent-gate demo`, policy step |
+| Seed regression | **17/20, 1 blocked tool call** | `pytest -q tests/eval/test_runner.py` seeds three failures; CLI exits 1 on any failed task |
+| Routed vs single-model baseline | **not measured** | no live-provider run yet |
+
+Read these numbers for what they are: the mock provider scripts token counts and a fixed 20 ms latency, and `prices.toml` holds fake demo prices. They prove the harness, the report contract, and the deterministic gate. They are **not** live model economics. The cost-saving claim that motivates the project is deliberately left unmeasured until a real-provider baseline run exists.
+
+A sample report is stored at `docs/eval-sample.json`; local runs write `eval-report.json`, which is gitignored.
 
 ## Configuration
 
-Rules live in `agent-gate.toml`; prices live in a versioned `prices.toml` (never hardcoded). Illustrative shape:
+Rules live in `agent-gate.toml`; prices live in a versioned `prices.toml` (never hardcoded). The committed example is the real schema:
 
 ```toml
 [router]
 timezone = "Asia/Saigon"
+default_model = "economy-model"
+fallbacks = ["economy-model", "standard-model", "premium-model"]
 
 [[router.windows]]
-name = "peak"
+name = "peak-morning"
 days = ["Mon", "Tue", "Wed", "Thu", "Fri"]
 start = "08:00"
 end = "11:00"
-model = "strong-model"
-fallbacks = ["mid-model", "cheap-model"]
+model = "premium-model"
+reason = "weekday morning peak"
 
-[[router.windows]]
-name = "off-peak"
-model = "cheap-model"
+[router.budget]
+daily_cap_usd = 10.0
 
-[agents.writer]
-budget_usd_per_day = 5.0
-allowed_tools = ["read", "write", "mcp.search.*"]
-denied_tools = ["shell.*"]
-requires = ["secret_store"]
+[tool_policy.profiles.careful]
+allow = ["fs.read", "browser.*", "secret.get", "mcp.*"]
+deny = ["shell.*", "fs.write"]
+requires = ["secret_store", "browser"]
+
+[tool_policy.runtimes.full]
+capabilities = ["secret_store", "browser", "mcp"]
+
+[tool_policy.runtimes.bare]
+capabilities = []
 ```
 
-The schema is finalized by the config loader; this snippet is illustrative, not a frozen contract.
+The full file with both windows, both profiles, and all runtimes is `agent-gate.toml` at the repo root. All values in it are fake demo values.
 
 ## Threat model
 
@@ -136,10 +165,13 @@ Out of scope for v0.1: OS-level sandboxing, network isolation, and multi-tenant 
 - v0.1 is CLI + HTTP proxy only; there is no UI or dashboard yet.
 - Enforcement covers traffic that goes through the gateway. An agent that can call tools directly bypasses the policy.
 - Prices are static snapshots from `prices.toml`, not live provider billing.
-- The eval suite is small and deterministic (mock provider); it checks behavior contracts, not general model quality.
+- The eval suite is small, deterministic, and mock-only. It checks behavior contracts, not general model quality: token counts, cost, and the 20 ms p95 are scripted, not measured against a real provider.
+- The green eval run reports **0 blocked tool calls** because every scripted call is allowed by design. Policy denials are exercised by the demo and the test suite (`denied_by_rule`, `runtime_missing_capability`, 12 audit events), not counted in `EvalReport.blocked_tool_calls`.
+- Routed vs single-model cost and pass-rate baselines are **not measured**; no live-provider run exists yet.
+- The 3 refusal tasks and 3 budget tasks are scripted refusals in the mock. The budget guard itself is unit-tested in the router, but not exercised end-to-end against a live model.
 - The SQLite ledger is single-node and has no retention policy yet.
 - The proxy has no authentication in v0.1; bind it to localhost.
-- All measured numbers in this README are placeholders until a real eval run is pasted in.
+- The MCP proxy covers stdio only; HTTP/SSE MCP transports are not handled.
 
 ## Roadmap
 
@@ -148,12 +180,13 @@ Out of scope for v0.1: OS-level sandboxing, network isolation, and multi-tenant 
 ## Repository layout
 
 ```text
-agent_gate/
-  router.py  ledger.py  tool_policy.py  proxy.py  mcp_proxy.py  cli.py  config.py
-  eval/runner.py
+src/agent_gate/
+  router.py  ledger.py  tool_policy.py  proxy.py  mcp_proxy.py  cli.py  config.py  demo.py
+  eval/runner.py  eval/graders.py  eval/mock_provider.py
 evals/basic.yaml
 tests/
 docs/
+  BRIEF.md  blog-draft.md  CV-BULLETS.md  eval-sample.json
 ```
 
 ## License

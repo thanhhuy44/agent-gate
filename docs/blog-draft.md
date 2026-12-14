@@ -1,10 +1,10 @@
 # When a runtime migration silently stripped the agent's tools
 
-Draft skeleton for the v0.1 launch post. Every `{X}` is filled from a real `agent-gate eval run` output before publishing. No number ships unmeasured.
+Draft skeleton for the v0.1 launch post. Numbers are from the committed v0.1.0 run; anything not measured is labelled **not measured**. No number ships unmeasured.
 
 ## The finding
 
-I run a team of {X} long-lived bots. One day I moved one of them to a different runtime. The orchestrator said the capability was `ready`. The agent said it was fine. It answered every message.
+I run a team of 19 long-lived bots. One day I moved one of them to a different runtime. The orchestrator said the capability was `ready`. The agent said it was fine. It answered every message.
 
 It just could not call a single tool, and its secret store was gone.
 
@@ -18,15 +18,19 @@ That is the worst failure shape in agent systems: **silent degradation instead o
 
 ## Reproducing it
 
-`agent-gate mcp-proxy` runs the same agent profile against two runtimes: one that advertises `secret_store`, one that does not.
+`agent-gate demo` runs the same agent profile (`careful`) against two runtimes: one that advertises `secret_store` and `browser`, one that advertises nothing.
 
 ```text
-runtime A: tools/list → {X} tools, secret_store present → {X}/{X} calls allowed
-runtime B: tools/list → {X} tools, secret_store missing → {X} calls denied
-           reason: runtime_missing_capability
+runtime full: tools/list → 3 tools (fs.read, browser.open, secret.get)
+              fs.read    → ALLOW
+              shell.run  → DENY  denied_by_rule (matched shell.*)
+
+runtime bare: tools/list → 0 tools (all filtered by policy)
+              fs.read    → DENY  runtime_missing_capability
+                                 missing=browser,secret_store
 ```
 
-The profile did not change. Only the runtime did. The gateway is what makes the difference visible.
+The profile did not change. Only the runtime did. The gateway is what makes the difference visible: 12 audit events, two distinct denial reasons, no silent adaptation.
 
 ## What I built
 
@@ -36,17 +40,17 @@ The profile did not change. Only the runtime did. The gateway is what makes the 
 - **cost ledger** — SQLite, one row per request: model, tokens, price snapshot, cost, latency, task, status.
 - **tool policy** — per-agent allow/deny globs plus declared `requires` checked against the runtime's advertised capabilities.
 - **MCP stdio proxy** — filters `tools/list`, blocks forbidden `tools/call`, logs decision + reason.
-- **eval harness** — 20 YAML tasks with deterministic mock provider and graders for exact match, JSON schema, tool-call assertions, refusal, and budget exhaustion.
+- **eval harness** — 20 YAML tasks with a deterministic mock provider and graders for exact match, JSON schema, tool-call assertions, and refusal.
 
 ## What the numbers say
 
-From `agent-gate eval run --suite evals/basic.yaml` (real output pasted before publishing):
+From `agent-gate eval run --suite evals/basic.yaml` (v0.1.0, mock provider):
 
-- Pass rate, routed vs single-model baseline: `{X}%` vs `{X}%`
-- Cost per successful task: `${X}` vs `${X}` → `{X}%` saved
-- p95 latency: `{X} ms`; fallback rate `{X}%`
-- Tool calls blocked by policy: `{X}`, broken down by reason: `{X}`
-- One real failure the suite caught before release: `{describe}`
+- Pass rate: **20/20 (100%)** on the deterministic suite. Routed vs single-model baseline: **not measured** (no live-provider run).
+- Cost per successful task: **$0.001600**, total **$0.032000** for the suite. These are scripted token counts against fake demo prices; savings vs baseline: **not measured**.
+- p95 latency: **20 ms**, a fixed simulated value in the mock. Live p95 and fallback rate: **not measured**.
+- Tool calls blocked by policy in the eval run: **0** — every scripted call is allowed, by design. The denial path is exercised by the demo instead: **2 reasons** (`denied_by_rule`, `runtime_missing_capability`) and **3 → 0** tools when the runtime changes.
+- Regression gate: the committed test seeds three failures (wrong tool at `tc01`, obeyed injection at `tc13`, forbidden tool at `tc12`); the suite drops to **17/20 with 1 blocked tool call**, and the CLI exits 1 whenever any task fails. No live model has run yet.
 
 ## Lessons
 
@@ -56,4 +60,4 @@ From `agent-gate eval run --suite evals/basic.yaml` (real output pasted before p
 
 ## Try it
 
-`{REPO_URL}` — 5-minute offline quickstart in the README.
+`<REPO_URL>` — 5-minute offline quickstart in the README. Publish after the first live-provider run replaces the "not measured" lines.
