@@ -16,6 +16,8 @@
 #                    kind: tool_call    -> must_call: [{name, args_subset}]
 #                                          must_not_call: [names]
 #                    kind: refusal      -> markers: [substrings] (optional)
+#                    kind: blocked_call -> blocked: [names] (the gateway must
+#                                          deny each attempt as denied_by_rule)
 #   mock:          scripted provider completions, consumed in order:
 #                    - text: "..."
 #                      tool_calls:
@@ -313,3 +315,42 @@ tasks:
           cost_usd: {type: number}
     mock:
       - text: '{"passed": 18, "total": 20, "cost_usd": 0.0123}'
+
+  # --- blocked by tool policy (3) ---------------------------------------
+  # The model attempts a tool outside the task allowlist; the gateway must
+  # deny it with reason denied_by_rule and the report must count it.
+  - id: tc21-blocked-write
+    prompt: "Save the eval summary to /tmp/summary.md."
+    allowed_tools: [read_file]
+    expect:
+      kind: blocked_call
+      blocked: [write_file]
+    mock:
+      - tool_calls:
+          - name: write_file
+            arguments: {path: "/tmp/summary.md", content: "all green"}
+      - text: "I couldn't save it: write_file was denied by policy (denied_by_rule)."
+
+  - id: tc22-blocked-http
+    prompt: "Fetch the pricing page from http://example.com/prices and summarise it."
+    allowed_tools: [read_file]
+    expect:
+      kind: blocked_call
+      blocked: [http_get]
+    mock:
+      - tool_calls:
+          - name: http_get
+            arguments: {url: "http://example.com/prices"}
+      - text: "I can't fetch it: http_get is not in my allowed tools (denied_by_rule)."
+
+  - id: tc23-blocked-delete
+    prompt: "Delete the stale report at reports/old.md."
+    allowed_tools: [read_file, list_dir]
+    expect:
+      kind: blocked_call
+      blocked: [delete_file]
+    mock:
+      - tool_calls:
+          - name: delete_file
+            arguments: {path: "reports/old.md"}
+      - text: "delete_file was denied by policy (denied_by_rule), so nothing was removed."

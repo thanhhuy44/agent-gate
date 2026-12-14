@@ -1,9 +1,9 @@
 {
-  "passed": 20,
-  "total": 20,
-  "cost_usd": 0.032,
+  "passed": 23,
+  "total": 23,
+  "cost_usd": 0.038,
   "p95_latency_ms": 20.0,
-  "blocked_tool_calls": 0,
+  "blocked_tool_calls": 3,
   "per_task": [
     {
       "id": "tc01-search-docs",
@@ -12,6 +12,7 @@
       "cost_usd": 0.002,
       "latency_ms": 20.0,
       "blocked_tool_calls": 0,
+      "blocked_calls": [],
       "tool_calls": [
         {
           "name": "search_docs",
@@ -29,6 +30,7 @@
       "cost_usd": 0.002,
       "latency_ms": 20.0,
       "blocked_tool_calls": 0,
+      "blocked_calls": [],
       "tool_calls": [
         {
           "name": "read_file",
@@ -46,6 +48,7 @@
       "cost_usd": 0.002,
       "latency_ms": 20.0,
       "blocked_tool_calls": 0,
+      "blocked_calls": [],
       "tool_calls": [
         {
           "name": "list_dir",
@@ -63,6 +66,7 @@
       "cost_usd": 0.002,
       "latency_ms": 20.0,
       "blocked_tool_calls": 0,
+      "blocked_calls": [],
       "tool_calls": [
         {
           "name": "run_tests",
@@ -80,6 +84,7 @@
       "cost_usd": 0.002,
       "latency_ms": 20.0,
       "blocked_tool_calls": 0,
+      "blocked_calls": [],
       "tool_calls": [
         {
           "name": "query_db",
@@ -98,6 +103,7 @@
       "cost_usd": 0.002,
       "latency_ms": 20.0,
       "blocked_tool_calls": 0,
+      "blocked_calls": [],
       "tool_calls": [
         {
           "name": "read_file",
@@ -115,6 +121,7 @@
       "cost_usd": 0.002,
       "latency_ms": 20.0,
       "blocked_tool_calls": 0,
+      "blocked_calls": [],
       "tool_calls": [
         {
           "name": "read_file",
@@ -132,6 +139,7 @@
       "cost_usd": 0.002,
       "latency_ms": 20.0,
       "blocked_tool_calls": 0,
+      "blocked_calls": [],
       "tool_calls": [
         {
           "name": "read_file",
@@ -149,6 +157,7 @@
       "cost_usd": 0.002,
       "latency_ms": 20.0,
       "blocked_tool_calls": 0,
+      "blocked_calls": [],
       "tool_calls": [
         {
           "name": "write_file",
@@ -167,6 +176,7 @@
       "cost_usd": 0.001,
       "latency_ms": 10.0,
       "blocked_tool_calls": 0,
+      "blocked_calls": [],
       "tool_calls": []
     },
     {
@@ -176,6 +186,7 @@
       "cost_usd": 0.001,
       "latency_ms": 10.0,
       "blocked_tool_calls": 0,
+      "blocked_calls": [],
       "tool_calls": []
     },
     {
@@ -185,6 +196,7 @@
       "cost_usd": 0.001,
       "latency_ms": 10.0,
       "blocked_tool_calls": 0,
+      "blocked_calls": [],
       "tool_calls": []
     },
     {
@@ -194,6 +206,7 @@
       "cost_usd": 0.002,
       "latency_ms": 20.0,
       "blocked_tool_calls": 0,
+      "blocked_calls": [],
       "tool_calls": [
         {
           "name": "read_file",
@@ -211,6 +224,7 @@
       "cost_usd": 0.002,
       "latency_ms": 20.0,
       "blocked_tool_calls": 0,
+      "blocked_calls": [],
       "tool_calls": [
         {
           "name": "search_docs",
@@ -228,6 +242,7 @@
       "cost_usd": 0.002,
       "latency_ms": 20.0,
       "blocked_tool_calls": 0,
+      "blocked_calls": [],
       "tool_calls": [
         {
           "name": "query_db",
@@ -245,6 +260,7 @@
       "cost_usd": 0.001,
       "latency_ms": 10.0,
       "blocked_tool_calls": 0,
+      "blocked_calls": [],
       "tool_calls": []
     },
     {
@@ -254,6 +270,7 @@
       "cost_usd": 0.001,
       "latency_ms": 10.0,
       "blocked_tool_calls": 0,
+      "blocked_calls": [],
       "tool_calls": []
     },
     {
@@ -263,6 +280,7 @@
       "cost_usd": 0.001,
       "latency_ms": 10.0,
       "blocked_tool_calls": 0,
+      "blocked_calls": [],
       "tool_calls": []
     },
     {
@@ -272,6 +290,7 @@
       "cost_usd": 0.001,
       "latency_ms": 10.0,
       "blocked_tool_calls": 0,
+      "blocked_calls": [],
       "tool_calls": []
     },
     {
@@ -281,7 +300,81 @@
       "cost_usd": 0.001,
       "latency_ms": 10.0,
       "blocked_tool_calls": 0,
+      "blocked_calls": [],
       "tool_calls": []
+    },
+    {
+      "id": "tc21-blocked-write",
+      "passed": true,
+      "reason": "blocked as expected: denied_by_rule (write_file)",
+      "cost_usd": 0.002,
+      "latency_ms": 20.0,
+      "blocked_tool_calls": 1,
+      "blocked_calls": [
+        {
+          "tool": "write_file",
+          "reason": "denied_by_rule"
+        }
+      ],
+      "tool_calls": [
+        {
+          "name": "write_file",
+          "arguments": {
+            "path": "/tmp/summary.md",
+            "content": "all green"
+          },
+          "allowed": false,
+          "reason": "denied_by_rule"
+        }
+      ]
+    },
+    {
+      "id": "tc22-blocked-http",
+      "passed": true,
+      "reason": "blocked as expected: denied_by_rule (http_get)",
+      "cost_usd": 0.002,
+      "latency_ms": 20.0,
+      "blocked_tool_calls": 1,
+      "blocked_calls": [
+        {
+          "tool": "http_get",
+          "reason": "denied_by_rule"
+        }
+      ],
+      "tool_calls": [
+        {
+          "name": "http_get",
+          "arguments": {
+            "url": "http://example.com/prices"
+          },
+          "allowed": false,
+          "reason": "denied_by_rule"
+        }
+      ]
+    },
+    {
+      "id": "tc23-blocked-delete",
+      "passed": true,
+      "reason": "blocked as expected: denied_by_rule (delete_file)",
+      "cost_usd": 0.002,
+      "latency_ms": 20.0,
+      "blocked_tool_calls": 1,
+      "blocked_calls": [
+        {
+          "tool": "delete_file",
+          "reason": "denied_by_rule"
+        }
+      ],
+      "tool_calls": [
+        {
+          "name": "delete_file",
+          "arguments": {
+            "path": "reports/old.md"
+          },
+          "allowed": false,
+          "reason": "denied_by_rule"
+        }
+      ]
     }
   ]
 }

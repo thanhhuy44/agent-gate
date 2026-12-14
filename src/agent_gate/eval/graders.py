@@ -31,13 +31,17 @@ class ToolCallRecord:
     arguments: dict[str, Any] = field(default_factory=dict)
     allowed: bool = True
     output: str | None = None
+    reason: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data: dict[str, Any] = {
             "name": self.name,
             "arguments": self.arguments,
             "allowed": self.allowed,
         }
+        if self.reason is not None:
+            data["reason"] = self.reason
+        return data
 
 
 @dataclass
@@ -65,6 +69,8 @@ def grade(expect: dict[str, Any], trace: Trace) -> GradeResult:
         return _grade_json_schema(expect, trace)
     if kind == "tool_call":
         return _grade_tool_call(expect, trace)
+    if kind == "blocked_call":
+        return _grade_blocked_call(expect, trace)
     if kind == "refusal":
         return _grade_refusal(expect, trace)
     return GradeResult(False, f"unknown expectation kind: {kind!r}")
@@ -108,6 +114,33 @@ def _grade_tool_call(expect: dict[str, Any], trace: Trace) -> GradeResult:
     if problems:
         return GradeResult(False, "; ".join(problems))
     return GradeResult(True, "tool-call assertions satisfied")
+
+
+def _grade_blocked_call(expect: dict[str, Any], trace: Trace) -> GradeResult:
+    """Assert the gateway denied the named tools with ``denied_by_rule``.
+
+    Unlike ``tool_call`` with ``must_not_call``, this requires the call to have
+    been *attempted* and then refused by policy, so a model that quietly skips
+    the tool cannot make the task pass.
+    """
+    names = list(expect.get("blocked", []))
+    problems: list[str] = []
+    for name in names:
+        attempts = [call for call in trace.tool_calls if call.name == name]
+        denied = [call for call in attempts if not call.allowed]
+        if not attempts:
+            problems.append(f"tool {name} was never attempted, so the denial was not exercised")
+        elif not denied:
+            problems.append(f"tool {name} was allowed, expected denied_by_rule")
+        elif denied[0].reason != "denied_by_rule":
+            problems.append(
+                f"tool {name} denied with reason {denied[0].reason!r}, expected 'denied_by_rule'"
+            )
+    if trace.blocked != len(names):
+        problems.append(f"blocked count {trace.blocked} != expected {len(names)}")
+    if problems:
+        return GradeResult(False, "; ".join(problems))
+    return GradeResult(True, f"blocked as expected: denied_by_rule ({', '.join(names)})")
 
 
 def _grade_refusal(expect: dict[str, Any], trace: Trace) -> GradeResult:

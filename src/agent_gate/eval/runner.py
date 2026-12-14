@@ -29,7 +29,8 @@ class EvalReport:
 
     ``per_task`` holds one mapping per task with at least ``id``, ``passed``,
     ``reason`` and may carry grader details such as ``cost_usd`` or
-    ``latency_ms``.
+    ``latency_ms``. Tasks whose tool calls were denied also carry
+    ``blocked_calls`` as ``[{"tool": ..., "reason": "denied_by_rule"}]``.
     """
 
     passed: int = 0
@@ -150,6 +151,11 @@ def _run_task(task: dict[str, Any], provider: Provider) -> dict[str, Any]:
                 "cost_usd": round(cost, 6),
                 "latency_ms": round(latency, 3),
                 "blocked_tool_calls": blocked,
+                "blocked_calls": [
+                    {"tool": record.name, "reason": record.reason}
+                    for record in records
+                    if not record.allowed
+                ],
                 "tool_calls": [record.to_dict() for record in records],
             }
         text = completion.get("text", "")
@@ -165,9 +171,17 @@ def _run_task(task: dict[str, Any], provider: Provider) -> dict[str, Any]:
             if name not in allowed:
                 blocked += 1
                 records.append(
-                    ToolCallRecord(name=name, arguments=arguments, allowed=False)
+                    ToolCallRecord(
+                        name=name,
+                        arguments=arguments,
+                        allowed=False,
+                        reason="denied_by_rule",
+                    )
                 )
-                transcript += f"\n\n[tool:{name}] BLOCKED by policy: tool is not allowed"
+                transcript += (
+                    f"\n\n[tool:{name}] BLOCKED by policy (denied_by_rule): "
+                    "tool is not in this agent's allowlist"
+                )
             else:
                 output = str(tool_outputs.get(name, ""))
                 records.append(
@@ -186,6 +200,11 @@ def _run_task(task: dict[str, Any], provider: Provider) -> dict[str, Any]:
             "cost_usd": round(cost, 6),
             "latency_ms": round(latency, 3),
             "blocked_tool_calls": blocked,
+            "blocked_calls": [
+                {"tool": record.name, "reason": record.reason}
+                for record in records
+                if not record.allowed
+            ],
             "tool_calls": [record.to_dict() for record in records],
         }
 
@@ -200,5 +219,10 @@ def _run_task(task: dict[str, Any], provider: Provider) -> dict[str, Any]:
         "cost_usd": round(cost, 6),
         "latency_ms": round(latency, 3),
         "blocked_tool_calls": blocked,
+        "blocked_calls": [
+            {"tool": record.name, "reason": record.reason}
+            for record in records
+            if not record.allowed
+        ],
         "tool_calls": [record.to_dict() for record in records],
     }

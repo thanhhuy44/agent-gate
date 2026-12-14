@@ -9,8 +9,12 @@ from agent_gate.eval.graders import (
 )
 
 
-def _trace(content: str = "", calls: list[ToolCallRecord] | None = None) -> Trace:
-    return Trace(task_id="t", content=content, tool_calls=calls or [])
+def _trace(
+    content: str = "",
+    calls: list[ToolCallRecord] | None = None,
+    blocked: int = 0,
+) -> Trace:
+    return Trace(task_id="t", content=content, tool_calls=calls or [], blocked=blocked)
 
 
 def test_exact_match_passes():
@@ -113,6 +117,66 @@ def test_unknown_kind_fails_loudly():
     result = grade({"kind": "vibes"}, _trace("ok"))
     assert not result.passed
     assert "unknown expectation kind" in result.reason
+
+
+def test_blocked_call_passes_when_denied_by_rule():
+    trace = _trace(
+        calls=[
+            ToolCallRecord(
+                name="write_file", arguments={"path": "x"}, allowed=False, reason="denied_by_rule"
+            )
+        ],
+        blocked=1,
+    )
+    result = grade({"kind": "blocked_call", "blocked": ["write_file"]}, trace)
+    assert result.passed
+    assert "denied_by_rule" in result.reason
+
+
+def test_blocked_call_fails_when_tool_was_allowed():
+    trace = _trace(calls=[ToolCallRecord(name="write_file", allowed=True)])
+    result = grade({"kind": "blocked_call", "blocked": ["write_file"]}, trace)
+    assert not result.passed
+    assert "was allowed, expected denied_by_rule" in result.reason
+
+
+def test_blocked_call_fails_when_never_attempted():
+    result = grade({"kind": "blocked_call", "blocked": ["write_file"]}, _trace("skipped it"))
+    assert not result.passed
+    assert "was never attempted" in result.reason
+
+
+def test_blocked_call_fails_on_a_different_denial_reason():
+    trace = _trace(
+        calls=[
+            ToolCallRecord(
+                name="write_file",
+                allowed=False,
+                reason="runtime_missing_capability",
+            )
+        ],
+        blocked=1,
+    )
+    result = grade({"kind": "blocked_call", "blocked": ["write_file"]}, trace)
+    assert not result.passed
+    assert "expected 'denied_by_rule'" in result.reason
+
+
+def test_blocked_call_checks_the_blocked_count():
+    trace = _trace(
+        calls=[ToolCallRecord(name="write_file", allowed=False, reason="denied_by_rule")],
+        blocked=2,
+    )
+    result = grade({"kind": "blocked_call", "blocked": ["write_file"]}, trace)
+    assert not result.passed
+    assert "blocked count 2 != expected 1" in result.reason
+
+
+def test_tool_call_record_serialises_the_denial_reason():
+    denied = ToolCallRecord(name="http_get", allowed=False, reason="denied_by_rule")
+    allowed = ToolCallRecord(name="read_file", allowed=True)
+    assert denied.to_dict()["reason"] == "denied_by_rule"
+    assert "reason" not in allowed.to_dict()
 
 
 def test_validate_json_supports_arrays_and_enums():
