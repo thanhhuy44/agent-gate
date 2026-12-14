@@ -1,0 +1,14 @@
+# Versioned model prices (USD per million tokens). Fake demo values.
+version = "2026-12-01"
+
+[prices.economy-model]
+input_per_mtok = 0.15
+output_per_mtok = 0.60
+
+[prices.standard-model]
+input_per_mtok = 1.00
+output_per_mtok = 4.00
+
+[prices.premium-model]
+input_per_mtok = 3.00
+output_per_mtok = 15.00

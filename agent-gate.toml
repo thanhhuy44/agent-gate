@@ -1,0 +1,42 @@
+# Example agent-gate configuration (fake values only).
+# Docs: README.md -- every value here is a demo, not a real deployment.
+
+[router]
+timezone = "Asia/Saigon"
+default_model = "economy-model"
+fallbacks = ["economy-model", "standard-model", "premium-model"]
+
+[[router.windows]]
+name = "peak-morning"
+days = ["Mon", "Tue", "Wed", "Thu", "Fri"]
+start = "08:00"
+end = "11:00"
+model = "premium-model"
+reason = "weekday morning peak"
+
+[[router.windows]]
+name = "peak-afternoon"
+days = ["Mon", "Tue", "Wed", "Thu", "Fri"]
+start = "13:00"
+end = "17:00"
+model = "standard-model"
+reason = "weekday afternoon peak"
+
+[router.budget]
+daily_cap_usd = 10.0
+
+[tool_policy.profiles.default]
+allow = ["fs.read", "git.*"]
+deny = ["shell.rm"]
+requires = []
+
+[tool_policy.profiles.careful]
+allow = ["fs.read", "browser.*", "secret.get", "mcp.*"]
+deny = ["shell.*", "fs.write"]
+requires = ["secret_store", "browser"]
+
+[tool_policy.runtimes.full]
+capabilities = ["secret_store", "browser", "mcp"]
+
+[tool_policy.runtimes.bare]
+capabilities = []
