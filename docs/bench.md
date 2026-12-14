@@ -71,6 +71,11 @@ Every number above is mechanical: 3 tasks × (100×0.15 + 50×0.60)/1M =
 `0.000900` for the pinned one. The fake server makes no claim about model
 quality; it proves the wiring and the arithmetic.
 
+The captured table is one run. `pass` and `cost` reproduce exactly, but `p95`
+is wall-clock timing: the same command on the same host returned 3 ms for the
+baseline on a later run. Re-run and compare pass/cost; treat p95 on the fake
+endpoint as indicative only.
+
 ## Real run
 
 ```bash
