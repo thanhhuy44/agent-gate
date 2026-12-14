@@ -71,22 +71,22 @@ Requires Python 3.12+.
 ```bash
 git clone {REPO_URL}
 cd agent-gate
-python3.12 -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
 agent-gate demo
 ```
 
-`agent-gate demo` runs fully offline with the deterministic `MockProvider`: it routes a few requests, enforces a tool policy, and prints a ledger report. Exact CLI flags are updated here once stage 4 lands.
+`agent-gate demo` runs fully offline: it routes requests with a fixed clock, enforces a tool policy against two runtimes, runs the MCP stdio proxy, and exercises the HTTP proxy with a mock upstream.
 
-Common commands (from the v0.1 brief):
+Common commands:
 
 ```bash
-agent-gate route --agent {agent} --at {iso8601}
-agent-gate ledger report
-agent-gate policy check --agent {agent} --tool {tool}
+agent-gate route --agent default --now 2026-12-14T09:30:00+07:00
+agent-gate ledger report --db agent-gate.db
+agent-gate policy check --agent careful --tool fs.read --runtime full
 agent-gate eval run --suite evals/basic.yaml
-agent-gate mcp-proxy --server {command}
+agent-gate mcp-proxy --agent careful --runtime full -- python3 -m agent_gate._demo_mcp_server
 ```
 
 ## Configuration
