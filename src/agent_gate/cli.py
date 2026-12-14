@@ -7,7 +7,9 @@ import asyncio
 import importlib
 import json
 import sys
+from dataclasses import replace
 from datetime import datetime
+from pathlib import Path
 
 from agent_gate import __version__
 from agent_gate.config import GateConfig
@@ -226,6 +228,77 @@ def cmd_eval_run(args: argparse.Namespace) -> int:
     return 0 if report.passed == report.total else 1
 
 
+def cmd_bench(args: argparse.Namespace) -> int:
+    from agent_gate.bench import PinnedProvider, RoutedProvider, run_bench
+    from agent_gate.providers import (
+        OpenAICompatibleProvider,
+        ProviderConfig,
+        ProviderConfigError,
+    )
+
+    try:
+        provider_config = ProviderConfig.from_env(model=args.model, require_key=True)
+    except ProviderConfigError as exc:
+        print(f"bench: {exc}", file=sys.stderr)
+        return 2
+    try:
+        config = GateConfig.load(args.config, prices_path=args.prices)
+    except (OSError, ValueError) as exc:
+        print(f"bench: cannot load config: {exc}", file=sys.stderr)
+        return 2
+    if config.prices is None:
+        print("bench: warning: no prices.toml found; costs will be 0", file=sys.stderr)
+
+    fixed_now = _parse_now(args.now) if args.now else None
+    router = Router(replace(config.router, default_model=args.model))
+    decision = router.resolve(args.agent, fixed_now)
+
+    try:
+        with OpenAICompatibleProvider(provider_config, prices=config.prices) as provider:
+            report = run_bench(
+                args.suite,
+                RoutedProvider(provider, decision),
+                PinnedProvider(provider, args.baseline),
+                agent=args.agent,
+                baseline_model=args.baseline,
+            )
+    except FileNotFoundError:
+        print(f"bench: suite not found: {args.suite}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"bench: invalid suite: {exc}", file=sys.stderr)
+        return 2
+
+    _print_bench(report)
+    Path(args.json_out).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(f"\nwrote {args.json_out}")
+    return 0
+
+
+def _print_bench(report: dict) -> None:
+    route = report["route"]
+    print(f"suite: {report['suite']}")
+    print(f"route: {route['model']} ({route['reason']})  baseline: {report['baseline_model']}")
+    header = (
+        f"{'run':<9}{'pass/total':>11}{'cost_usd':>11}"
+        f"{'cost/success':>14}{'p95_ms':>9}{'blocked':>9}"
+    )
+    print(header)
+    print("-" * len(header))
+    for label in ("routed", "baseline"):
+        row = report[label]
+        cps = "-" if row["cost_per_success"] is None else f"{row['cost_per_success']:.6f}"
+        counts = f"{row['passed']}/{row['total']}"
+        print(
+            f"{label:<9}{counts:>11}{row['cost_usd']:>11.6f}{cps:>14}"
+            f"{row['p95_latency_ms']:>9.0f}{row['blocked_tool_calls']:>9}"
+        )
+    print(
+        f"models: routed={report['routed']['models_used']} "
+        f"baseline={report['baseline']['models_used']}"
+    )
+
+
 def cmd_demo(args: argparse.Namespace) -> int:
     from agent_gate.demo import run_demo
 
@@ -314,6 +387,23 @@ def build_parser() -> argparse.ArgumentParser:
 
     demo = sub.add_parser("demo", help="run the offline end-to-end demo")
     demo.set_defaults(func=cmd_demo)
+
+    bench = sub.add_parser(
+        "bench", help="compare the routed window against a pinned model (live provider)"
+    )
+    bench.add_argument("--suite", required=True)
+    bench.add_argument(
+        "--model",
+        required=True,
+        help="model for the routed run when no price window matches",
+    )
+    bench.add_argument("--baseline", required=True, help="model pinned for run (b)")
+    bench.add_argument("--config", default="agent-gate.toml")
+    bench.add_argument("--prices")
+    bench.add_argument("--agent", default="bench")
+    bench.add_argument("--now", help="ISO 8601 timestamp used to resolve the price window")
+    bench.add_argument("--json-out", default="bench-report.json")
+    bench.set_defaults(func=cmd_bench)
 
     serve = sub.add_parser("serve", help="run the OpenAI-compatible proxy")
     serve.add_argument("--config", default="agent-gate.toml")

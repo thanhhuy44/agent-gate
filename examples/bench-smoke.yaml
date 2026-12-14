@@ -1,0 +1,25 @@
+# Smoke suite for examples/fake_openai_server.py (not a model-quality suite).
+suite: bench-smoke
+version: 1
+
+tasks:
+  - id: smoke-1
+    prompt: "Say the fake answer."
+    allowed_tools: []
+    expect:
+      kind: exact
+      output: "fake answer"
+
+  - id: smoke-2
+    prompt: "Say it again."
+    allowed_tools: []
+    expect:
+      kind: exact
+      output: "fake answer"
+
+  - id: smoke-3
+    prompt: "One more time."
+    allowed_tools: []
+    expect:
+      kind: exact
+      output: "fake answer"

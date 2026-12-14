@@ -11,3 +11,4 @@ build/
 *.sqlite3
 .env
 eval-report.json
+bench-report.json
