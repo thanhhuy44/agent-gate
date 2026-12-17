@@ -61,4 +61,4 @@ From `agent-gate eval run --suite evals/basic.yaml` (v0.2 development, mock prov
 
 ## Try it
 
-`<REPO_URL>` — 5-minute offline quickstart in the README. Publish after the first live-provider run replaces the "not measured" lines.
+`https://github.com/thanhhuy44/agent-gate` — 5-minute offline quickstart in the README. Publish after the first live-provider run replaces the "not measured" lines.

@@ -2,7 +2,7 @@
 
 A policy gateway for LLM agents: price-window model routing, per-agent tool allowlists, a cost ledger, and an eval regression gate.
 
-> Status: v0.1.0 tagged and pushed to a private repository; `main` carries the v0.2 work (live-bench harness, counted policy denials). CI runs lint, tests and eval on every push to `main`. Live-provider economics are still **not measured**. All quoted numbers below are reproducible from this repo; anything not measured is marked **not measured**.
+> Status: v0.1.0 tagged; `main` carries the v0.2 work (live-bench harness, counted policy denials). CI runs lint, tests and eval on every push to `main`. Live-provider economics are still **not measured**. All quoted numbers below are reproducible from this repo; anything not measured is marked **not measured**.
 
 ## What it is
 
@@ -69,7 +69,7 @@ And the eval path is the regression gate:
 Requires Python 3.12+.
 
 ```bash
-git clone <REPO_URL>          # public URL pending; a local checkout works the same
+git clone https://github.com/thanhhuy44/agent-gate.git
 cd agent-gate
 python3 -m venv .venv
 source .venv/bin/activate
